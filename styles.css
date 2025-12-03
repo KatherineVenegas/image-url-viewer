@@ -234,10 +234,14 @@ body {
   position: fixed;
   inset: 0;
   background-color: rgba(0, 0, 0, 0.35);
-  display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
+  display: none;          /* OCULTO por defecto */
+}
+
+.overlay.is-open {
+  display: flex;          /*Visible cuando tiene esta clase */
 }
 
 .modal {
@@ -291,3 +295,4 @@ body {
     align-items: flex-start;
   }
 }
+
