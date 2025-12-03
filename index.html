@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Visor de Imágenes desde URLs</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Librerías para generar ZIP y descargar -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <h1>Visor de Imágenes desde URLs</h1>
+    <p>Pega las URLs de las imágenes, visualízalas, selecciona las que necesites y descárgalas.</p>
+  </header>
+
+  <main class="app-main">
+    <section class="card">
+      <h2>1. Ingresar URLs</h2>
+      <label for="url-input" class="label">URLs de imágenes</label>
+      <textarea
+        id="url-input"
+        class="textarea"
+        placeholder="https://bucket.s3.amazonaws.com/carpeta/imagen1.jpg
+https://bucket.s3.amazonaws.com/carpeta/imagen2.png"
+      ></textarea>
+      <p class="hint">Una URL por línea. Se ignorarán las líneas vacías.</p>
+
+      <div class="actions">
+        <button id="show-images-btn" class="btn btn-primary">Ver imágenes</button>
+        <button id="clear-urls-btn" class="btn btn-secondary">Limpiar lista</button>
+      </div>
+
+      <p id="input-error" class="error-message" hidden>
+        Debes ingresar al menos una URL válida.
+      </p>
+    </section>
+
+    <section class="card" id="gallery-section" hidden>
+      <div class="gallery-header">
+        <div>
+          <h2>2. Galería de imágenes</h2>
+          <p class="hint" id="images-count">Imágenes cargadas: 0</p>
+        </div>
+        <div class="toolbar">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="select-all-checkbox" />
+            Seleccionar todas
+          </label>
+          <span class="selected-counter" id="selected-counter">0 seleccionadas</span>
+          <button id="download-selected-btn" class="btn btn-primary" disabled>
+            Descargar seleccionadas (.zip)
+          </button>
+        </div>
+      </div>
+
+      <div id="gallery" class="gallery"></div>
+
+      <p id="gallery-error" class="error-message" hidden>
+        No se pudo cargar ninguna imagen. Verifica las URLs e inténtalo nuevamente.
+      </p>
+
+      <p class="footer-hint">
+        Nota: si alguna imagen no se ve o no se puede descargar, puede ser por restricciones de CORS
+        en el origen (por ejemplo, configuración del bucket S3).
+      </p>
+    </section>
+
+    <div id="overlay" class="overlay" hidden>
+      <div class="modal">
+        <h3 id="modal-title">Preparando descarga…</h3>
+        <p id="modal-message">Esto puede tomar unos segundos según la cantidad y tamaño de las imágenes.</p>
+        <div class="progress-container">
+          <div id="progress-bar" class="progress-bar"></div>
+        </div>
+        <p id="progress-text" class="progress-text">0 / 0</p>
+        <button id="cancel-download-btn" class="btn btn-secondary">Cancelar</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
