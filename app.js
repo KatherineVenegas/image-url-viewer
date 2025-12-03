@@ -61,11 +61,11 @@ function resetGallery() {
 }
 
 function showOverlay() {
-  overlay.hidden = false;
+  overlay.classList.add("is-open");
 }
 
 function hideOverlay() {
-  overlay.hidden = true;
+  overlay.classList.remove("is-open");
   progressBar.style.width = "0%";
   progressText.textContent = "0 / 0";
   cancelDownload = false;
@@ -246,3 +246,4 @@ cancelDownloadBtn.addEventListener("click", () => {
   cancelDownload = true;
   hideOverlay();
 });
+
