@@ -20,6 +20,8 @@ const progressBar = document.getElementById("progress-bar");
 const progressText = document.getElementById("progress-text");
 const cancelDownloadBtn = document.getElementById("cancel-download-btn");
 
+const BACKEND_URL = "https://image-url-backend.onrender.com";
+
 let currentImages = []; // { url, checkboxEl, valid }
 let cancelDownload = false;
 
@@ -173,11 +175,14 @@ selectAllCheckbox.addEventListener("change", () => {
 });
 
 downloadSelectedBtn.addEventListener("click", async () => {
-  const selected = currentImages.filter(
-    (item) => item.checkboxEl && item.checkboxEl.checked && item.valid !== false
-  );
+  const selectedUrls = currentImages
+    .filter(
+      (item) =>
+        item.checkboxEl && item.checkboxEl.checked && item.valid !== false
+    )
+    .map((item) => item.url);
 
-  if (selected.length === 0) {
+  if (selectedUrls.length === 0) {
     return;
   }
 
@@ -187,54 +192,36 @@ downloadSelectedBtn.addEventListener("click", async () => {
     "Esto puede tomar unos segundos según la cantidad y tamaño de las imágenes.";
   showOverlay();
 
-  const zip = new JSZip();
-  const total = selected.length;
-  let completed = 0;
+  try {
+    const response = await fetch(`${BACKEND_URL}/zip`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ urls: selectedUrls }),
+    });
 
-  for (const item of selected) {
-    if (cancelDownload) {
-      hideOverlay();
+    if (!response.ok) {
+      modalTitle.textContent = "Error en la descarga";
+      modalMessage.textContent =
+        "El servidor no pudo generar el ZIP (respuesta no OK).";
+      setTimeout(() => {
+        hideOverlay();
+      }, 1500);
       return;
     }
 
-    try {
-      const response = await fetch(item.url, { mode: "cors" });
-      if (!response.ok) {
-        console.warn("No se pudo descargar:", item.url);
-        continue;
-      }
-      const blob = await response.blob();
-      const fileName = extractFileName(item.url);
-      zip.file(fileName, blob);
-    } catch (e) {
-      console.warn("Error al descargar:", item.url, e);
-      continue;
-    } finally {
-      completed += 1;
-      const percent = Math.round((completed / total) * 100);
-      progressBar.style.width = `${percent}%`;
-      progressText.textContent = `${completed} / ${total}`;
-    }
-  }
-
-  modalTitle.textContent = "Generando archivo ZIP…";
-
-  try {
-    const content = await zip.generateAsync({ type: "blob" });
+    const blob = await response.blob();
     const now = new Date();
-    const timestamp = now
-      .toISOString()
-      .replace(/[:.]/g, "-")
-      .slice(0, 19);
+    const timestamp = now.toISOString().replace(/[:.]/g, "-").slice(0, 19);
     const zipName = `imagenes_seleccionadas_${timestamp}.zip`;
-    saveAs(content, zipName);
+    saveAs(blob, zipName);
+
     modalTitle.textContent = "Descarga lista";
     modalMessage.textContent = "Tu archivo ZIP se está descargando.";
   } catch (e) {
-    modalTitle.textContent = "Error al generar el ZIP";
-    modalMessage.textContent =
-      "Ocurrió un problema al generar el archivo comprimido.";
     console.error(e);
+    modalTitle.textContent = "Error en la descarga";
+    modalMessage.textContent =
+      "Ocurrió un problema al comunicarse con el servidor.";
   } finally {
     setTimeout(() => {
       hideOverlay();
@@ -246,4 +233,5 @@ cancelDownloadBtn.addEventListener("click", () => {
   cancelDownload = true;
   hideOverlay();
 });
+
 
