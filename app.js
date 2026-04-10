@@ -17,7 +17,7 @@ const progressBar = document.getElementById("progress-bar");
 const progressText = document.getElementById("progress-text");
 const cancelDownloadBtn = document.getElementById("cancel-download-btn");
 
-const BACKEND_URL = "https://image-url-backend.onrender.com";
+const BACKEND_URL = "https://image-url-viewer-backend.onrender.com";
 
 let currentImages = []; // { url, checkboxEl, valid, cleanName }
 let cancelDownload = false;
