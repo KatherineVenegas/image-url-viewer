@@ -1,4 +1,5 @@
-// Elementos del DOM
+const BACKEND_URL = "https://image-url-viewer-backend.onrender.com";
+
 const urlInput = document.getElementById("url-input");
 const showImagesBtn = document.getElementById("show-images-btn");
 const clearUrlsBtn = document.getElementById("clear-urls-btn");
@@ -10,19 +11,9 @@ const galleryError = document.getElementById("gallery-error");
 const selectAllCheckbox = document.getElementById("select-all-checkbox");
 const selectedCounter = document.getElementById("selected-counter");
 const downloadSelectedBtn = document.getElementById("download-selected-btn");
-const overlay = document.getElementById("overlay");
-const modalTitle = document.getElementById("modal-title");
-const modalMessage = document.getElementById("modal-message");
-const progressBar = document.getElementById("progress-bar");
-const progressText = document.getElementById("progress-text");
-const cancelDownloadBtn = document.getElementById("cancel-download-btn");
 
-const BACKEND_URL = "https://image-url-viewer-backend.onrender.com";
+let currentImages = [];
 
-let currentImages = []; // { url, checkboxEl, valid, cleanName }
-let cancelDownload = false;
-
-// Helpers
 function parseUrls(text) {
   return text
     .split("\n")
@@ -49,13 +40,8 @@ function getCleanCodeFromUrl(url) {
   const originalFileName = extractFileName(url);
   const baseName = removeExtension(originalFileName);
 
-  // Quitar P inicial
   let clean = baseName.replace(/^P/i, "");
-
-  // Cortar desde el primer -, / o _
   clean = clean.split(/[-/_]/)[0];
-
-  // Limpieza general
   clean = clean.trim();
 
   return clean || "imagen";
@@ -63,10 +49,12 @@ function getCleanCodeFromUrl(url) {
 
 function updateSelectedCounter() {
   const selected = currentImages.filter(
-    (item) => item.checkboxEl && item.checkboxEl.checked && item.valid !== false
+    (item) => item.checkboxEl && item.checkboxEl.checked
   ).length;
 
-  selectedCounter.textContent = `${selected} seleccionada${selected === 1 ? "" : "s"}`;
+  selectedCounter.textContent =
+    `${selected} seleccionada${selected === 1 ? "" : "s"}`;
+
   downloadSelectedBtn.disabled = selected === 0;
 }
 
@@ -80,18 +68,6 @@ function resetGallery() {
   downloadSelectedBtn.disabled = true;
 }
 
-function showOverlay() {
-  overlay.classList.add("is-open");
-}
-
-function hideOverlay() {
-  overlay.classList.remove("is-open");
-  progressBar.style.width = "0%";
-  progressText.textContent = "0 / 0";
-  cancelDownload = false;
-}
-
-// Eventos
 showImagesBtn.addEventListener("click", () => {
   const urls = parseUrls(urlInput.value);
 
@@ -103,7 +79,6 @@ showImagesBtn.addEventListener("click", () => {
   inputError.hidden = true;
   resetGallery();
 
-  // Construir galería
   urls.forEach((url) => {
     const card = document.createElement("div");
     card.className = "image-card";
@@ -114,11 +89,9 @@ showImagesBtn.addEventListener("click", () => {
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.className = "image-checkbox";
+
     checkbox.addEventListener("change", () => {
       updateSelectedCounter();
-      if (!checkbox.checked && selectAllCheckbox.checked) {
-        selectAllCheckbox.checked = false;
-      }
     });
 
     const nameLabel = document.createElement("div");
@@ -129,50 +102,26 @@ showImagesBtn.addEventListener("click", () => {
     header.appendChild(checkbox);
     header.appendChild(nameLabel);
 
-    const thumbWrapper = document.createElement("div");
-    thumbWrapper.className = "image-thumb-wrapper";
-
     const img = document.createElement("img");
     img.className = "image-thumb";
     img.src = url;
 
-    const errorLabel = document.createElement("div");
-    errorLabel.className = "image-error";
-    errorLabel.textContent = "No se pudo cargar";
-
-    let imgValid = true;
-    errorLabel.style.display = "none";
-
-    img.addEventListener("error", () => {
-      imgValid = false;
-      errorLabel.style.display = "flex";
-      updateSelectedCounter();
-    });
-
-    thumbWrapper.appendChild(img);
-    thumbWrapper.appendChild(errorLabel);
-
     card.appendChild(header);
-    card.appendChild(thumbWrapper);
+    card.appendChild(img);
+
     gallery.appendChild(card);
 
     currentImages.push({
       url,
       checkboxEl: checkbox,
-      valid: imgValid,
       cleanName: getCleanCodeFromUrl(url),
     });
   });
 
-  if (currentImages.length === 0) {
-    galleryError.hidden = false;
-    gallerySection.hidden = true;
-  } else {
-    gallerySection.hidden = false;
-    galleryError.hidden = true;
-    imagesCount.textContent = `Imágenes cargadas: ${currentImages.length}`;
-    updateSelectedCounter();
-  }
+  gallerySection.hidden = false;
+  imagesCount.textContent = `Imágenes cargadas: ${currentImages.length}`;
+
+  updateSelectedCounter();
 });
 
 clearUrlsBtn.addEventListener("click", () => {
@@ -184,9 +133,7 @@ selectAllCheckbox.addEventListener("change", () => {
   const checked = selectAllCheckbox.checked;
 
   currentImages.forEach((item) => {
-    if (item.checkboxEl && item.valid !== false) {
-      item.checkboxEl.checked = checked;
-    }
+    item.checkboxEl.checked = checked;
   });
 
   updateSelectedCounter();
@@ -194,23 +141,13 @@ selectAllCheckbox.addEventListener("change", () => {
 
 downloadSelectedBtn.addEventListener("click", async () => {
   const selectedImages = currentImages
-    .filter(
-      (item) => item.checkboxEl && item.checkboxEl.checked && item.valid !== false
-    )
+    .filter((item) => item.checkboxEl.checked)
     .map((item) => ({
       url: item.url,
       cleanName: item.cleanName,
     }));
 
-  if (selectedImages.length === 0) {
-    return;
-  }
-
-  cancelDownload = false;
-  modalTitle.textContent = "Preparando descarga…";
-  modalMessage.textContent =
-    "Esto puede tomar unos segundos según la cantidad y tamaño de las imágenes.";
-  showOverlay();
+  if (selectedImages.length === 0) return;
 
   try {
     const response = await fetch(`${BACKEND_URL}/zip`, {
@@ -218,41 +155,32 @@ downloadSelectedBtn.addEventListener("click", async () => {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ images: selectedImages }),
+      body: JSON.stringify({
+        images: selectedImages,
+      }),
     });
 
     if (!response.ok) {
-      modalTitle.textContent = "Error en la descarga";
-      modalMessage.textContent =
-        "El servidor no pudo generar el ZIP (respuesta no OK).";
-      setTimeout(() => {
-        hideOverlay();
-      }, 1500);
+      alert("El servidor no pudo generar el ZIP");
       return;
     }
 
     const blob = await response.blob();
-    const now = new Date();
-    const timestamp = now.toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    const zipName = `imagenes_seleccionadas_${timestamp}.zip`;
 
-    saveAs(blob, zipName);
+    const url = window.URL.createObjectURL(blob);
 
-    modalTitle.textContent = "Descarga lista";
-    modalMessage.textContent = "Tu archivo ZIP se está descargando.";
-  } catch (e) {
-    console.error(e);
-    modalTitle.textContent = "Error en la descarga";
-    modalMessage.textContent =
-      "Ocurrió un problema al comunicarse con el servidor.";
-  } finally {
-    setTimeout(() => {
-      hideOverlay();
-    }, 1000);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "imagenes.zip";
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    window.URL.revokeObjectURL(url);
+
+  } catch (err) {
+    console.error(err);
+    alert("Error descargando ZIP");
   }
-});
-
-cancelDownloadBtn.addEventListener("click", () => {
-  cancelDownload = true;
-  hideOverlay();
 });
