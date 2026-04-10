@@ -95,6 +95,39 @@ function hideOverlay() {
   cancelDownload = false;
 }
 
+async function loadPreviewImage(url, imgEl, errorEl, imageData) {
+  try {
+    const response = await fetch(`${BACKEND_URL}/preview`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ url }),
+    });
+
+    if (!response.ok) {
+      throw new Error("Preview no disponible");
+    }
+
+    const blob = await response.blob();
+    const previewUrl = URL.createObjectURL(blob);
+    imgEl.src = previewUrl;
+  } catch (error) {
+    console.warn("No se pudo cargar preview, se usa original:", error.message);
+    imgEl.src = url;
+
+    imgEl.addEventListener(
+      "error",
+      () => {
+        imageData.valid = false;
+        errorEl.style.display = "flex";
+        updateSelectedCounter();
+      },
+      { once: true }
+    );
+  }
+}
+
 showImagesBtn.addEventListener("click", () => {
   const urls = parseUrls(urlInput.value);
 
@@ -126,8 +159,8 @@ showImagesBtn.addEventListener("click", () => {
 
     const nameLabel = document.createElement("div");
     nameLabel.className = "image-name";
-    nameLabel.title = url;
-    nameLabel.textContent = extractFileName(url);
+    nameLabel.title = `Original: ${extractFileName(url)} | Descarga: ${getCleanCodeFromUrl(url)}`;
+    nameLabel.textContent = getCleanCodeFromUrl(url);
 
     header.appendChild(checkbox);
     header.appendChild(nameLabel);
@@ -137,7 +170,6 @@ showImagesBtn.addEventListener("click", () => {
 
     const img = document.createElement("img");
     img.className = "image-thumb";
-    img.src = url;
     img.alt = extractFileName(url);
 
     const errorLabel = document.createElement("div");
@@ -152,12 +184,6 @@ showImagesBtn.addEventListener("click", () => {
       cleanName: getCleanCodeFromUrl(url),
     };
 
-    img.addEventListener("error", () => {
-      imageData.valid = false;
-      errorLabel.style.display = "flex";
-      updateSelectedCounter();
-    });
-
     thumbWrapper.appendChild(img);
     thumbWrapper.appendChild(errorLabel);
 
@@ -166,6 +192,8 @@ showImagesBtn.addEventListener("click", () => {
     gallery.appendChild(card);
 
     currentImages.push(imageData);
+
+    loadPreviewImage(url, img, errorLabel, imageData);
   });
 
   if (currentImages.length === 0) {
@@ -236,8 +264,7 @@ downloadSelectedBtn.addEventListener("click", async () => {
         modalTitle.textContent = "Error en la descarga";
       }
       if (modalMessage) {
-        modalMessage.textContent =
-          "El servidor no pudo generar el ZIP.";
+        modalMessage.textContent = "El servidor no pudo generar el ZIP.";
       }
 
       setTimeout(() => {
