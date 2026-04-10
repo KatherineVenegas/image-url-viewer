@@ -3,16 +3,13 @@ const urlInput = document.getElementById("url-input");
 const showImagesBtn = document.getElementById("show-images-btn");
 const clearUrlsBtn = document.getElementById("clear-urls-btn");
 const inputError = document.getElementById("input-error");
-
 const gallerySection = document.getElementById("gallery-section");
 const gallery = document.getElementById("gallery");
 const imagesCount = document.getElementById("images-count");
 const galleryError = document.getElementById("gallery-error");
-
 const selectAllCheckbox = document.getElementById("select-all-checkbox");
 const selectedCounter = document.getElementById("selected-counter");
 const downloadSelectedBtn = document.getElementById("download-selected-btn");
-
 const overlay = document.getElementById("overlay");
 const modalTitle = document.getElementById("modal-title");
 const modalMessage = document.getElementById("modal-message");
@@ -22,7 +19,7 @@ const cancelDownloadBtn = document.getElementById("cancel-download-btn");
 
 const BACKEND_URL = "https://image-url-backend.onrender.com";
 
-let currentImages = []; // { url, checkboxEl, valid }
+let currentImages = []; // { url, checkboxEl, valid, cleanName }
 let cancelDownload = false;
 
 // Helpers
@@ -44,10 +41,31 @@ function extractFileName(url) {
   }
 }
 
+function removeExtension(fileName) {
+  return fileName.replace(/\.[^.]+$/, "");
+}
+
+function getCleanCodeFromUrl(url) {
+  const originalFileName = extractFileName(url);
+  const baseName = removeExtension(originalFileName);
+
+  // Quitar P inicial
+  let clean = baseName.replace(/^P/i, "");
+
+  // Cortar desde el primer -, / o _
+  clean = clean.split(/[-/_]/)[0];
+
+  // Limpieza general
+  clean = clean.trim();
+
+  return clean || "imagen";
+}
+
 function updateSelectedCounter() {
   const selected = currentImages.filter(
     (item) => item.checkboxEl && item.checkboxEl.checked && item.valid !== false
   ).length;
+
   selectedCounter.textContent = `${selected} seleccionada${selected === 1 ? "" : "s"}`;
   downloadSelectedBtn.disabled = selected === 0;
 }
@@ -74,7 +92,6 @@ function hideOverlay() {
 }
 
 // Eventos
-
 showImagesBtn.addEventListener("click", () => {
   const urls = parseUrls(urlInput.value);
 
@@ -82,8 +99,8 @@ showImagesBtn.addEventListener("click", () => {
     inputError.hidden = false;
     return;
   }
-  inputError.hidden = true;
 
+  inputError.hidden = true;
   resetGallery();
 
   // Construir galería
@@ -97,10 +114,8 @@ showImagesBtn.addEventListener("click", () => {
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.className = "image-checkbox";
-
     checkbox.addEventListener("change", () => {
       updateSelectedCounter();
-
       if (!checkbox.checked && selectAllCheckbox.checked) {
         selectAllCheckbox.checked = false;
       }
@@ -131,6 +146,7 @@ showImagesBtn.addEventListener("click", () => {
     img.addEventListener("error", () => {
       imgValid = false;
       errorLabel.style.display = "flex";
+      updateSelectedCounter();
     });
 
     thumbWrapper.appendChild(img);
@@ -138,13 +154,13 @@ showImagesBtn.addEventListener("click", () => {
 
     card.appendChild(header);
     card.appendChild(thumbWrapper);
-
     gallery.appendChild(card);
 
     currentImages.push({
       url,
       checkboxEl: checkbox,
       valid: imgValid,
+      cleanName: getCleanCodeFromUrl(url),
     });
   });
 
@@ -166,23 +182,27 @@ clearUrlsBtn.addEventListener("click", () => {
 
 selectAllCheckbox.addEventListener("change", () => {
   const checked = selectAllCheckbox.checked;
+
   currentImages.forEach((item) => {
     if (item.checkboxEl && item.valid !== false) {
       item.checkboxEl.checked = checked;
     }
   });
+
   updateSelectedCounter();
 });
 
 downloadSelectedBtn.addEventListener("click", async () => {
-  const selectedUrls = currentImages
+  const selectedImages = currentImages
     .filter(
-      (item) =>
-        item.checkboxEl && item.checkboxEl.checked && item.valid !== false
+      (item) => item.checkboxEl && item.checkboxEl.checked && item.valid !== false
     )
-    .map((item) => item.url);
+    .map((item) => ({
+      url: item.url,
+      cleanName: item.cleanName,
+    }));
 
-  if (selectedUrls.length === 0) {
+  if (selectedImages.length === 0) {
     return;
   }
 
@@ -195,8 +215,10 @@ downloadSelectedBtn.addEventListener("click", async () => {
   try {
     const response = await fetch(`${BACKEND_URL}/zip`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ urls: selectedUrls }),
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ images: selectedImages }),
     });
 
     if (!response.ok) {
@@ -213,6 +235,7 @@ downloadSelectedBtn.addEventListener("click", async () => {
     const now = new Date();
     const timestamp = now.toISOString().replace(/[:.]/g, "-").slice(0, 19);
     const zipName = `imagenes_seleccionadas_${timestamp}.zip`;
+
     saveAs(blob, zipName);
 
     modalTitle.textContent = "Descarga lista";
@@ -233,5 +256,3 @@ cancelDownloadBtn.addEventListener("click", () => {
   cancelDownload = true;
   hideOverlay();
 });
-
-
