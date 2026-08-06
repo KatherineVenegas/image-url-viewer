@@ -50,8 +50,12 @@ function getCleanCodeFromUrl(url) {
   let clean = baseName.replace(/^P/i, "");
   clean = clean.split(/[-/_]/)[0];
   clean = clean.trim();
-
-  return clean || "imagen";
+  clean = clean.replace(/^0+/, "");
+  
+  if (clean === "") {
+    clean = "0";
+  }
+  return clean;
 }
 
 function updateSelectedCounter() {
